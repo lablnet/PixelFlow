@@ -8,6 +8,11 @@ export interface EditorFilters {
     sepia: number;
     blur: number;
     hueRotate: number;
+    // New Innovative Adjustments
+    vignette: number;
+    noise: number;
+    temperature: number;
+    pixelate: number;
 }
 
 export interface CropArea {
@@ -36,7 +41,6 @@ export const getProcessedImg = async (
 ): Promise<Blob | null> => {
     const image = await createImage(imageSrc);
 
-    // 1. First Pass: Apply Filters, Rotation, and Flip on a preliminary canvas
     const tempCanvas = document.createElement('canvas');
     const tempCtx = tempCanvas.getContext('2d');
     if (!tempCtx) return null;
@@ -52,7 +56,7 @@ export const getProcessedImg = async (
     tempCtx.scale(flip.horizontal ? -1 : 1, flip.vertical ? -1 : 1);
     tempCtx.translate(-image.width / 2, -image.height / 2);
 
-    // Apply CSS Filters directly to Canvas 2D
+    // Basic CSS Filters
     tempCtx.filter = [
         `brightness(${filters.brightness}%)`,
         `contrast(${filters.contrast}%)`,
@@ -60,14 +64,59 @@ export const getProcessedImg = async (
         `grayscale(${filters.grayscale}%)`,
         `sepia(${filters.sepia}%)`,
         `blur(${filters.blur}px)`,
-        `hue-rotate(${filters.hueRotate}deg)`
+        `hue-rotate(${filters.hueRotate + (filters.temperature * 0.5)}deg)`
     ].join(' ');
 
     tempCtx.drawImage(image, 0, 0);
+
+    // Apply Pixelate Effect if needed
+    if (filters.pixelate > 0) {
+        const size = (filters.pixelate / 100) * 0.1; // scale factor
+        const w = tempCanvas.width * size;
+        const h = tempCanvas.height * size;
+
+        const pCanvas = document.createElement('canvas');
+        const pCtx = pCanvas.getContext('2d')!;
+        pCanvas.width = Math.max(1, w);
+        pCanvas.height = Math.max(1, h);
+
+        pCtx.drawImage(tempCanvas, 0, 0, w, h);
+
+        tempCtx.imageSmoothingEnabled = false;
+        tempCtx.drawImage(pCanvas, 0, 0, w, h, 0, 0, tempCanvas.width, tempCanvas.height);
+    }
+
+    // Apply Vignette
+    if (filters.vignette > 0) {
+        const gradient = tempCtx.createRadialGradient(
+            tempCanvas.width / 2, tempCanvas.height / 2, 0,
+            tempCanvas.width / 2, tempCanvas.height / 2, Math.sqrt(Math.pow(tempCanvas.width / 2, 2) + Math.pow(tempCanvas.height / 2, 2))
+        );
+        gradient.addColorStop(0, 'rgba(0,0,0,0)');
+        gradient.addColorStop(0.5 + (1 - filters.vignette / 100) * 0.5, 'rgba(0,0,0,0)');
+        gradient.addColorStop(1, `rgba(0,0,0,${filters.vignette / 100})`);
+
+        tempCtx.fillStyle = gradient;
+        tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+    }
+
+    // Apply Noise
+    if (filters.noise > 0) {
+        const imageData = tempCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+        const data = imageData.data;
+        const noiseFactor = filters.noise * 2.55;
+        for (let i = 0; i < data.length; i += 4) {
+            const rand = (Math.random() - 0.5) * noiseFactor;
+            data[i] += rand;     // red
+            data[i + 1] += rand; // green
+            data[i + 2] += rand; // blue
+        }
+        tempCtx.putImageData(imageData, 0, 0);
+    }
+
     tempCtx.restore();
 
-    // 2. Second Pass: Manual Crop (Top, Bottom, Left, Right)
-    // Calculate final dimensions after cropping
+    // Second Pass: Manual Crop
     const cropLeft = (crop.left / 100) * bBoxW;
     const cropRight = (crop.right / 100) * bBoxW;
     const cropTop = (crop.top / 100) * bBoxH;
@@ -110,10 +159,6 @@ function rotateSize(width: number, height: number, rotation: number) {
     };
 }
 
-/**
- * Web Worker Integration:
- * browser-image-compression handles its heavy processing inside a Web Worker by default.
- */
 export const compressAndResizeImage = async (
     file: File | Blob,
     options: {
@@ -127,7 +172,7 @@ export const compressAndResizeImage = async (
         const defaultOptions = {
             maxSizeMB: 1,
             maxWidthOrHeight: 1920,
-            useWebWorker: true, // This enables the library's internal Web Worker
+            useWebWorker: true,
             ...options,
         };
         return await imageCompression(file as File, defaultOptions);

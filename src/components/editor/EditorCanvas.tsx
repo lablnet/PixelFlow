@@ -17,6 +17,10 @@ interface EditorCanvasProps {
     sepia: number;
     blur: number;
     hueRotate: number;
+    vignette: number;
+    noise: number;
+    temperature: number;
+    pixelate: number;
   };
   onApply: () => void;
   onReset: () => void;
@@ -45,16 +49,11 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (!activeHandle || !containerRef.current) return;
-
     const rect = containerRef.current.getBoundingClientRect();
-    
-    // Calculate mouse position as percentage of container
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
-
     setCrop(prev => {
       const next = { ...prev };
-      
       switch (activeHandle) {
         case 'tl':
           next.top = Math.max(0, Math.min(y, 100 - prev.bottom));
@@ -109,12 +108,11 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
 
   return (
     <div className="relative group overflow-hidden rounded-[2.5rem] bg-zinc-900 border border-zinc-800 shadow-2xl flex items-center justify-center min-h-[600px] p-10 select-none">
-      {/* Container for Image + Overlay */}
       <div 
         ref={containerRef}
-        className="relative inline-block max-w-full max-h-[600px]"
+        className="relative inline-block max-w-full max-h-[600px] overflow-hidden"
       >
-        {/* The Base Image with transformations */}
+        {/* Base Image with CSS filters for preview */}
         <img
           src={image.preview}
           alt="Original"
@@ -127,20 +125,40 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
               `grayscale(${filters.grayscale}%)`,
               `sepia(${filters.sepia}%)`,
               `blur(${filters.blur}px)`,
-              `hue-rotate(${filters.hueRotate}deg)`
+              `hue-rotate(${filters.hueRotate + (filters.temperature * 0.5)}deg)`
             ].join(' '),
             transform: `rotate(${rotation}deg) scaleX(${flip.horizontal ? -1 : 1}) scaleY(${flip.vertical ? -1 : 1})`,
           }}
         />
 
-        {/* Manual Crop Visual Overlay & Interaction Layer */}
+        {/* CSS Layers for Complex Filters (Vignette & Noise) */}
+        <div 
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: `radial-gradient(circle, transparent 50%, rgba(0,0,0,${filters.vignette / 100}) 100%)`,
+            transform: `rotate(${rotation}deg) scaleX(${flip.horizontal ? -1 : 1}) scaleY(${flip.vertical ? -1 : 1})`,
+          }}
+        />
+        
+        {/* Simple CSS-based Noise Texture Overlay for Preview */}
+        {filters.noise > 0 && (
+          <div 
+            className="absolute inset-0 pointer-events-none opacity-[0.05] contrast-150 brightness-100"
+            style={{
+              backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
+              transform: `rotate(${rotation}deg) scaleX(${flip.horizontal ? -1 : 1}) scaleY(${flip.vertical ? -1 : 1})`,
+              mixBlendMode: 'overlay'
+            }}
+          />
+        )}
+
+        {/* Manual Crop Visual Overlay */}
         <div 
           className="absolute inset-0 cursor-crosshair"
           style={{
             transform: `rotate(${rotation}deg) scaleX(${flip.horizontal ? -1 : 1}) scaleY(${flip.vertical ? -1 : 1})`,
           }}
         >
-          {/* Mask Areas (non-interactive pointers for better visual) */}
           <div className="absolute top-0 left-0 right-0 bg-black/60 pointer-events-none" style={{ height: `${crop.top}%` }} />
           <div className="absolute bottom-0 left-0 right-0 bg-black/60 pointer-events-none" style={{ height: `${crop.bottom}%` }} />
           <div className="absolute top-0 bottom-0 left-0 bg-black/60 pointer-events-none" style={{ 
@@ -154,7 +172,6 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
             bottom: `${crop.bottom}%`
           }} />
 
-          {/* Selection Box */}
           <div 
             className="absolute border-2 border-indigo-500 border-dashed transition-none"
             style={{
@@ -164,43 +181,17 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
               right: `${crop.right}%`,
             }}
           >
-            {/* Edge Handles */}
-            <div 
-              onMouseDown={(e) => handleMouseDown(e, 't')}
-              className="absolute -top-1 left-0 right-0 h-2 cursor-ns-resize hover:bg-indigo-500/30 transition-colors" 
-            />
-            <div 
-              onMouseDown={(e) => handleMouseDown(e, 'b')}
-              className="absolute -bottom-1 left-0 right-0 h-2 cursor-ns-resize hover:bg-indigo-500/30 transition-colors" 
-            />
-            <div 
-              onMouseDown={(e) => handleMouseDown(e, 'l')}
-              className="absolute top-0 bottom-0 -left-1 w-2 cursor-ew-resize hover:bg-indigo-500/30 transition-colors" 
-            />
-            <div 
-              onMouseDown={(e) => handleMouseDown(e, 'r')}
-              className="absolute top-0 bottom-0 -right-1 w-2 cursor-ew-resize hover:bg-indigo-500/30 transition-colors" 
-            />
+            {/* Handles */}
+            <div onMouseDown={(e) => handleMouseDown(e, 't')} className="absolute -top-1 left-0 right-0 h-2 cursor-ns-resize hover:bg-indigo-500/30 transition-colors" />
+            <div onMouseDown={(e) => handleMouseDown(e, 'b')} className="absolute -bottom-1 left-0 right-0 h-2 cursor-ns-resize hover:bg-indigo-500/30 transition-colors" />
+            <div onMouseDown={(e) => handleMouseDown(e, 'l')} className="absolute top-0 bottom-0 -left-1 w-2 cursor-ew-resize hover:bg-indigo-500/30 transition-colors" />
+            <div onMouseDown={(e) => handleMouseDown(e, 'r')} className="absolute top-0 bottom-0 -right-1 w-2 cursor-ew-resize hover:bg-indigo-500/30 transition-colors" />
 
-            {/* Corner Handles */}
-            <div 
-              onMouseDown={(e) => handleMouseDown(e, 'tl')}
-              className="absolute -top-2 -left-2 w-4 h-4 bg-indigo-500 rounded-full cursor-nwse-resize shadow-lg hover:scale-125 transition-transform" 
-            />
-            <div 
-              onMouseDown={(e) => handleMouseDown(e, 'tr')}
-              className="absolute -top-2 -right-2 w-4 h-4 bg-indigo-500 rounded-full cursor-nesw-resize shadow-lg hover:scale-125 transition-transform" 
-            />
-            <div 
-              onMouseDown={(e) => handleMouseDown(e, 'bl')}
-              className="absolute -bottom-2 -left-2 w-4 h-4 bg-indigo-500 rounded-full cursor-nesw-resize shadow-lg hover:scale-125 transition-transform" 
-            />
-            <div 
-              onMouseDown={(e) => handleMouseDown(e, 'br')}
-              className="absolute -bottom-2 -right-2 w-4 h-4 bg-indigo-500 rounded-full cursor-nwse-resize shadow-lg hover:scale-125 transition-transform" 
-            />
+            <div onMouseDown={(e) => handleMouseDown(e, 'tl')} className="absolute -top-2 -left-2 w-4 h-4 bg-indigo-500 rounded-full cursor-nwse-resize shadow-lg hover:scale-125 transition-transform" />
+            <div onMouseDown={(e) => handleMouseDown(e, 'tr')} className="absolute -top-2 -right-2 w-4 h-4 bg-indigo-500 rounded-full cursor-nesw-resize shadow-lg hover:scale-125 transition-transform" />
+            <div onMouseDown={(e) => handleMouseDown(e, 'bl')} className="absolute -bottom-2 -left-2 w-4 h-4 bg-indigo-500 rounded-full cursor-nesw-resize shadow-lg hover:scale-125 transition-transform" />
+            <div onMouseDown={(e) => handleMouseDown(e, 'br')} className="absolute -bottom-2 -right-2 w-4 h-4 bg-indigo-500 rounded-full cursor-nwse-resize shadow-lg hover:scale-125 transition-transform" />
             
-            {/* Subtle Grid Lines */}
             <div className="absolute inset-0 pointer-events-none opacity-20">
               <div className="absolute top-1/3 left-0 right-0 h-px bg-white" />
               <div className="absolute top-2/3 left-0 right-0 h-px bg-white" />
@@ -211,7 +202,6 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
         </div>
       </div>
       
-      {/* Controls Overlay */}
       <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-10">
         <button 
           onClick={onApply}

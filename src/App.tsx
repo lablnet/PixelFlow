@@ -33,6 +33,7 @@ export default function App() {
     applyCrop,
     handleExport,
     resetEditor,
+    applyPreset,
   } = useImageEditor();
 
   return (
@@ -70,6 +71,7 @@ export default function App() {
         <div className="lg:col-span-4 h-full">
           <div className={!image ? "opacity-50 pointer-events-none grayscale h-full" : "h-full"}>
             <ControlPanel 
+              imagePreview={image?.preview}
               activeTab={activeTab}
               setActiveTab={setActiveTab}
               crop={crop}
@@ -80,6 +82,7 @@ export default function App() {
               filters={filters}
               updateFilters={updateFilters}
               resetFilters={resetFilters}
+              applyPreset={applyPreset}
               width={width}
               setWidth={setWidth}
               height={height}

@@ -13,7 +13,7 @@ export interface ImageState {
 export const useImageEditor = () => {
     const [image, setImage] = useState<ImageState | null>(null);
     const [isProcessing, setIsProcessing] = useState(false);
-    const [activeTab, setActiveTab] = useState<'crop' | 'adjust' | 'settings'>('crop');
+    const [activeTab, setActiveTab] = useState<'crop' | 'adjust' | 'filters' | 'settings'>('crop');
 
     // Transformation State
     const [zoom, setZoom] = useState(1);
@@ -37,6 +37,10 @@ export const useImageEditor = () => {
         sepia: 0,
         blur: 0,
         hueRotate: 0,
+        vignette: 0,
+        noise: 0,
+        temperature: 0,
+        pixelate: 0,
     });
 
     // Export Settings
@@ -58,7 +62,35 @@ export const useImageEditor = () => {
             sepia: 0,
             blur: 0,
             hueRotate: 0,
+            vignette: 0,
+            noise: 0,
+            temperature: 0,
+            pixelate: 0,
         });
+    };
+
+    const applyPreset = (preset: string) => {
+        resetFilters();
+        switch (preset) {
+            case 'vivid':
+                updateFilters({ saturation: 150, contrast: 120 });
+                break;
+            case 'mono':
+                updateFilters({ grayscale: 100, contrast: 110 });
+                break;
+            case 'vintage':
+                updateFilters({ sepia: 50, contrast: 90, temperature: 20 });
+                break;
+            case 'retro':
+                updateFilters({ saturation: 80, sepia: 30, noise: 15, vignette: 30 });
+                break;
+            case 'dramatic':
+                updateFilters({ contrast: 150, brightness: 90, vignette: 50 });
+                break;
+            case 'cyber':
+                updateFilters({ hueRotate: 280, saturation: 180, contrast: 120 });
+                break;
+        }
     };
 
     const handleFile = useCallback((file: File) => {
@@ -96,13 +128,9 @@ export const useImageEditor = () => {
                 image.type
             );
             if (processedBlob) {
-                // Revoke old object URL
                 URL.revokeObjectURL(image.preview);
-
                 const nextFile = new File([processedBlob], `edited_${image.file.name}`, { type: image.type });
                 handleFile(nextFile);
-
-                // Reset transformations for the new base image
                 setRotation(0);
                 setFlip({ horizontal: false, vertical: false });
                 setCrop({ top: 0, bottom: 0, left: 0, right: 0 });
@@ -119,7 +147,6 @@ export const useImageEditor = () => {
         if (!image) return;
         setIsProcessing(true);
         try {
-            // 1. First process with all editing settings
             const processedBlob = await getProcessedImg(
                 image.preview,
                 crop,
@@ -128,21 +155,16 @@ export const useImageEditor = () => {
                 filters,
                 targetType
             );
-
             if (!processedBlob) throw new Error('Failed to process image');
-
-            // 2. Then compress the resulting blob
             const options = {
-                maxSizeMB: quality, // browser-image-compression handles this via Web Worker
+                maxSizeMB: quality,
                 maxWidthOrHeight: Math.max(Number(width) || image.width, Number(height) || image.height),
                 fileType: targetType,
                 useWebWorker: true,
             };
-
             const compressedBlob = await compressAndResizeImage(processedBlob, options);
             const fileName = `pixelflow_${image.file.name.split('.')[0]}.${targetType.split('/')[1]}`;
             const compressedFile = new File([compressedBlob], fileName, { type: targetType });
-
             const url = URL.createObjectURL(compressedFile);
             const link = document.createElement('a');
             link.href = url;
@@ -184,6 +206,7 @@ export const useImageEditor = () => {
         filters,
         updateFilters,
         resetFilters,
+        applyPreset,
         width,
         setWidth,
         height,
