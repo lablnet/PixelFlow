@@ -14,7 +14,7 @@ export const Footer: React.FC = React.memo(() => {
         </div>
       </div>
       <div className="flex items-end">
-        <p className="text-[10px] font-black text-zinc-800 uppercase tracking-widest">PixelFlow v1.1 • By <a href="https://lablnet.com" target='blank'>Muhammad Umer Farooq</a></p>
+        <p className="text-[10px] text-white uppercase tracking-widest">PixelFlow v1.1 • By <a href="https://lablnet.com" target='blank'>Muhammad Umer Farooq</a></p>
       </div>
     </footer>
   );
