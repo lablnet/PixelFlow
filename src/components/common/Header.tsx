@@ -1,12 +1,11 @@
 import React from 'react';
-import { Maximize2 } from 'lucide-react';
 
 export const Header: React.FC = React.memo(() => {
   return (
     <header className="w-full max-w-6xl flex justify-between items-center mb-8">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
-          <Maximize2 className="text-white w-6 h-6" />
+        <div className="w-16 h-16">
+          <img src="/logo.png" alt="PixelFlow Logo" className="w-full h-full object-contain" />
         </div>
         <div>
           <h1 className="text-2xl font-bold tracking-tight">PixelFlow</h1>
