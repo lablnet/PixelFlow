@@ -8,7 +8,7 @@ interface StatsBarProps {
   type: string;
 }
 
-export const StatsBar: React.FC<StatsBarProps> = ({ width, height, size, type }) => {
+export const StatsBar: React.FC<StatsBarProps> = React.memo(({ width, height, size, type }) => {
   return (
     <div className="flex flex-wrap gap-8 p-6 bg-zinc-900/30 rounded-3xl border border-zinc-800/50 backdrop-blur-sm">
       <div className="flex-1 min-w-[120px]">
@@ -25,4 +25,4 @@ export const StatsBar: React.FC<StatsBarProps> = ({ width, height, size, type })
       </div>
     </div>
   );
-};
+});

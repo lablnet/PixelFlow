@@ -41,55 +41,92 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeHandle, setActiveHandle] = useState<DragHandle | null>(null);
 
-  const handleMouseDown = (e: React.MouseEvent, handle: DragHandle) => {
+  const isDraggingBox = useRef(false);
+  const lastPos = useRef({ x: 0, y: 0 });
+  const frameId = useRef<number | null>(null);
+
+  const handleMouseDown = (e: React.MouseEvent, handle: DragHandle | 'box') => {
     e.preventDefault();
     e.stopPropagation();
-    setActiveHandle(handle);
+    if (handle === 'box') {
+      isDraggingBox.current = true;
+    } else {
+      setActiveHandle(handle);
+    }
+    lastPos.current = { x: e.clientX, y: e.clientY };
   };
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!activeHandle || !containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setCrop(prev => {
-      const next = { ...prev };
-      switch (activeHandle) {
-        case 'tl':
-          next.top = Math.max(0, Math.min(y, 100 - prev.bottom));
-          next.left = Math.max(0, Math.min(x, 100 - prev.right));
-          break;
-        case 'tr':
-          next.top = Math.max(0, Math.min(y, 100 - prev.bottom));
-          next.right = Math.max(0, Math.min(100 - x, 100 - prev.left));
-          break;
-        case 'bl':
-          next.bottom = Math.max(0, Math.min(100 - y, 100 - prev.top));
-          next.left = Math.max(0, Math.min(x, 100 - prev.right));
-          break;
-        case 'br':
-          next.bottom = Math.max(0, Math.min(100 - y, 100 - prev.top));
-          next.right = Math.max(0, Math.min(100 - x, 100 - prev.left));
-          break;
-        case 't':
-          next.top = Math.max(0, Math.min(y, 100 - prev.bottom));
-          break;
-        case 'b':
-          next.bottom = Math.max(0, Math.min(100 - y, 100 - prev.top));
-          break;
-        case 'l':
-          next.left = Math.max(0, Math.min(x, 100 - prev.right));
-          break;
-        case 'r':
-          next.right = Math.max(0, Math.min(100 - x, 100 - prev.left));
-          break;
-      }
-      return next;
+    if (!activeHandle && !isDraggingBox.current) return;
+    if (frameId.current) return;
+
+    frameId.current = requestAnimationFrame(() => {
+      frameId.current = null;
+      if (!containerRef.current) return;
+
+      const rect = containerRef.current.getBoundingClientRect();
+      const dx = ((e.clientX - lastPos.current.x) / rect.width) * 100;
+      const dy = ((e.clientY - lastPos.current.y) / rect.height) * 100;
+      lastPos.current = { x: e.clientX, y: e.clientY };
+
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+
+      setCrop(prev => {
+        const next = { ...prev };
+
+        if (isDraggingBox.current) {
+          const moveX = Math.max(-prev.left, Math.min(dx, prev.right));
+          const moveY = Math.max(-prev.top, Math.min(dy, prev.bottom));
+          next.left += moveX;
+          next.right -= moveX;
+          next.top += moveY;
+          next.bottom -= moveY;
+          return next;
+        }
+
+        switch (activeHandle) {
+          case 'tl':
+            next.top = Math.max(0, Math.min(y, 100 - prev.bottom));
+            next.left = Math.max(0, Math.min(x, 100 - prev.right));
+            break;
+          case 'tr':
+            next.top = Math.max(0, Math.min(y, 100 - prev.bottom));
+            next.right = Math.max(0, Math.min(100 - x, 100 - prev.left));
+            break;
+          case 'bl':
+            next.bottom = Math.max(0, Math.min(100 - y, 100 - prev.top));
+            next.left = Math.max(0, Math.min(x, 100 - prev.right));
+            break;
+          case 'br':
+            next.bottom = Math.max(0, Math.min(100 - y, 100 - prev.top));
+            next.right = Math.max(0, Math.min(100 - x, 100 - prev.left));
+            break;
+          case 't':
+            next.top = Math.max(0, Math.min(y, 100 - prev.bottom));
+            break;
+          case 'b':
+            next.bottom = Math.max(0, Math.min(100 - y, 100 - prev.top));
+            break;
+          case 'l':
+            next.left = Math.max(0, Math.min(x, 100 - prev.right));
+            break;
+          case 'r':
+            next.right = Math.max(0, Math.min(100 - x, 100 - prev.left));
+            break;
+        }
+        return next;
+      });
     });
-  }, [activeHandle, setCrop]);
+  }, [activeHandle]);
 
   const handleMouseUp = useCallback(() => {
     setActiveHandle(null);
+    isDraggingBox.current = false;
+    if (frameId.current) {
+      cancelAnimationFrame(frameId.current);
+      frameId.current = null;
+    }
   }, []);
 
   useEffect(() => {
@@ -172,8 +209,10 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
             bottom: `${crop.bottom}%`
           }} />
 
+          {/* Selection Box */}
           <div 
-            className="absolute border-2 border-indigo-500 border-dashed transition-none"
+            onMouseDown={(e) => handleMouseDown(e, 'box')}
+            className="absolute border-2 border-indigo-500 border-dashed transition-none cursor-move"
             style={{
               top: `${crop.top}%`,
               bottom: `${crop.bottom}%`,

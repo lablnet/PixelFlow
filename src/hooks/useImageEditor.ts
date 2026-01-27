@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { getProcessedImg, compressAndResizeImage, type CropArea } from '../lib/image-utils';
 
 export interface ImageState {
@@ -14,6 +14,15 @@ export const useImageEditor = () => {
     const [image, setImage] = useState<ImageState | null>(null);
     const [isProcessing, setIsProcessing] = useState(false);
     const [activeTab, setActiveTab] = useState<'crop' | 'adjust' | 'filters' | 'settings'>('crop');
+
+    // Auto-cleanup preview URLs to prevent memory leaks
+    useEffect(() => {
+        return () => {
+            if (image?.preview) {
+                URL.revokeObjectURL(image.preview);
+            }
+        };
+    }, [image?.preview]);
 
     // Transformation State
     const [zoom, setZoom] = useState(1);

@@ -1,6 +1,6 @@
 import React from 'react';
 
-export const Footer: React.FC = () => {
+export const Footer: React.FC = React.memo(() => {
   return (
     <footer className="w-full max-w-6xl mt-12 py-8 border-t border-zinc-900 flex flex-col md:flex-row justify-between gap-8 text-zinc-500">
       <div className="flex gap-12">
@@ -18,4 +18,4 @@ export const Footer: React.FC = () => {
       </div>
     </footer>
   );
-};
+});

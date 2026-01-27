@@ -105,11 +105,13 @@ export const getProcessedImg = async (
         const imageData = tempCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
         const data = imageData.data;
         const noiseFactor = filters.noise * 2.55;
+
+        // Fast Noise loop
         for (let i = 0; i < data.length; i += 4) {
             const rand = (Math.random() - 0.5) * noiseFactor;
-            data[i] += rand;     // red
-            data[i + 1] += rand; // green
-            data[i + 2] += rand; // blue
+            data[i] = Math.max(0, Math.min(255, data[i] + rand));
+            data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + rand));
+            data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + rand));
         }
         tempCtx.putImageData(imageData, 0, 0);
     }

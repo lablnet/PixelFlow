@@ -1,7 +1,7 @@
 import React from 'react';
 import { Maximize2 } from 'lucide-react';
 
-export const Header: React.FC = () => {
+export const Header: React.FC = React.memo(() => {
   return (
     <header className="w-full max-w-6xl flex justify-between items-center mb-8">
       <div className="flex items-center gap-3">
@@ -16,11 +16,11 @@ export const Header: React.FC = () => {
       <div className="flex gap-4">
         <button 
           className="px-4 py-2 text-zinc-400 hover:text-white transition-colors flex items-center gap-2 group"
-          onClick={() => window.open('https://github.com', '_blank')}
+          onClick={() => window.open('https://github.com/lablnet/PixelFlow', '_blank')}
         >
           Github <span className="text-zinc-600 group-hover:translate-x-1 transition-transform">→</span>
         </button>
       </div>
     </header>
   );
-};
+});
